@@ -246,10 +246,8 @@ async function route(req: Request): Promise<Response> {
       const sessionFilter: Record<string, unknown> = {};
       if (channel) sessionFilter.channel = channel;
       if (project) {
-        sessionFilter.metadata = {
-          path: ["cwd"],
-          string_contains: `/projects/${project}`,
-        };
+        // Same key /conversation/recall filters on (recall.ts).
+        sessionFilter.metadata = { path: ["project"], equals: project };
       }
       const messages = await prisma.message.findMany({
         where: Object.keys(sessionFilter).length ? { session: sessionFilter } : {},
