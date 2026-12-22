@@ -1,6 +1,6 @@
 import { recall } from "./recall.js";
 import { store } from "./store.js";
-import { getClient, CHAT_MODEL } from "./llm.js";
+import { chatJson, getClient } from "./llm.js";
 import type { SynthesizeInput, SynthesizeResult, LearningType } from "./types.js";
 
 const openai = getClient(); // null when RECALLKEEP_LLM_PROVIDER=none → synthesis is unavailable
@@ -78,22 +78,13 @@ export async function synthesize(input: SynthesizeInput): Promise<SynthesizeResu
       confidence: 0,
     };
   }
-  const llmResponse = await openai.chat.completions.create({
-    model: CHAT_MODEL,
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      {
-        role: "user",
-        content: context
+  const parsed = await chatJson({
+    system: SYSTEM_PROMPT,
+    user: context
           ? `Question: ${input.question}\n\nAvailable Knowledge:\n${context}`
           : `Question: ${input.question}\n\nNo relevant knowledge found in the database. Provide a low-confidence answer based on general knowledge, or state that there's insufficient data.`,
-      },
-    ],
-    response_format: { type: "json_object" },
     temperature: 0.3,
   });
-
-  const parsed = JSON.parse(llmResponse.choices[0].message.content ?? "{}");
 
   const result: SynthesizeResult = {
     question: input.question,

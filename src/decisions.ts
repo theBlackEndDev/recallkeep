@@ -10,7 +10,8 @@
 import { prisma } from "./client.js";
 import { store } from "./store.js";
 import { semanticSearch } from "./search.js";
-import { getClient, CHAT_MODEL } from "./llm.js";
+import { chatJson, getClient } from "./llm.js";
+import { buildTranscript } from "./transcript.js";
 import type { ExtractDecisionsInput, ExtractDecisionsResult } from "./types.js";
 
 const openai = getClient(); // null when RECALLKEEP_LLM_PROVIDER=none — extraction is skipped, not faked
@@ -65,36 +66,15 @@ export async function extractDecisions(input: ExtractDecisionsInput): Promise<Ex
     return { sessionId: input.sessionId, decisions: [], skipped: 0, totalExtracted: 0 };
   }
 
-  // A larger budget than summarize.ts/learn.ts's 12000-char convention on
-  // purpose: decisions are exactly the kind of thing that shows up late in a
-  // long working session (after the exploration, once something is finally
-  // locked), and this extraction runs once at session close, not on every
-  // turn — low frequency, high value, worth the extra tokens. Still capped;
-  // an unbounded session is still a real cost/latency concern.
-  const MAX_DECISION_CONVO_CHARS = Number(process.env.RECALLKEEP_DECISIONS_CONVO_CAP ?? 60_000);
-  let convoText = "";
-  for (const msg of messages) {
-    const line = `[${msg.role}]: ${msg.content}\n`;
-    if (convoText.length + line.length > MAX_DECISION_CONVO_CHARS) {
-      convoText += "\n[...truncated...]\n";
-      break;
-    }
-    convoText += line;
-  }
+  const convoText = buildTranscript(messages);
 
   if (!openai) return { sessionId: input.sessionId, decisions: [], skipped: 0, totalExtracted: 0 };
 
-  const llmResponse = await openai.chat.completions.create({
-    model: CHAT_MODEL,
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: `Extract locked decisions from this conversation:\n\n${convoText}` },
-    ],
-    response_format: { type: "json_object" },
+  const parsed = await chatJson({
+    system: SYSTEM_PROMPT,
+    user: `Extract locked decisions from this conversation:\n\n${convoText}`,
     temperature: 0.2, // lower than learn.ts's 0.3 — decisions need consistent, literal extraction, not creative paraphrase
   });
-
-  const parsed = JSON.parse(llmResponse.choices[0].message.content ?? "{}");
   if (!parsed.decisions || !Array.isArray(parsed.decisions)) {
     return { sessionId: input.sessionId, decisions: [], skipped: 0, totalExtracted: 0 };
   }
