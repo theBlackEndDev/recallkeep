@@ -3,7 +3,7 @@
  *
  * agy is an agent with tools, and the prompts sent here contain past conversations, which can
  * hold text from web pages and files. `--sandbox` alone still lets the model run shell commands
- * (tested 2026-12-22), so DENY_ALL is what keeps a transcript from acting on this machine.
+ * (tested with agy 1.6.1), so DENY_ALL is what keeps a transcript from acting on this machine.
  *
  * The prompt goes over stdin, never argv: argv is visible to every local process.
  */

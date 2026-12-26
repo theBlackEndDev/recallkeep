@@ -23,6 +23,10 @@ Data is sent to an LLM provider only when you use one.
 | `local` | Text for embeddings and summaries, to a local server | No |
 | `none` | Nothing | No |
 
+If you set `RECALLKEEP_AGY_MODEL`, the text for summaries and decisions goes to Google through the Antigravity CLI first. It goes to your provider only when that fails. `agy` keeps a copy of each conversation on disk, so RecallKeep deletes that copy after each call.
+
+Summaries and decisions use up to `RECALLKEEP_CONVO_CAP` characters of a session (default `300000`). Tool calls and tool output are left out.
+
 Redaction runs before the embeddings call, so a redacted secret is not sent to the provider either. See [configuration.md](configuration.md#llm-providers) for how to choose a provider.
 
 ## Redaction

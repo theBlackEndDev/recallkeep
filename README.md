@@ -82,7 +82,10 @@ CLI**. Several agents can share one memory, so a decision made in Claude Code is
 - **Decisions layer.** An LLM pass picks out settled decisions from pi transcripts, so they are not reopened later.
 - **Maintenance.** Session summaries, lesson extraction, promotion from short-term to long-term, conflict
   detection, export and backup.
-- **Your choice of model.** OpenAI, Gemini, a local server such as Ollama, or no LLM at all.
+- **Your choice of model.** OpenAI, Gemini, a local server such as Ollama, or no LLM at all. Summaries can
+  also run on your Google Antigravity login.
+- **Failed summaries are visible.** `/health` counts the pi sessions that ended without a summary, and one
+  command fills them in.
 - **Safe defaults.** The API listens on 127.0.0.1 only, rejects browser requests, and takes an optional
   bearer token.
 
@@ -116,7 +119,7 @@ Leave that running, and open a second terminal to check that it works:
 
 ```bash
 curl -s http://127.0.0.1:7775/health
-# {"status":"ok","backend":"recallkeep","port":7775}
+# {"status":"ok","backend":"recallkeep","port":7775,"unsummarizedSessions":0}
 
 curl -s -X POST http://127.0.0.1:7775/memory \
   -H 'Content-Type: application/json' \
@@ -142,6 +145,37 @@ The LLM computes embeddings for semantic search, and it writes summaries. Set `R
 Choose the embedding model before you store much data. Vectors from different models cannot be compared.
 To fill in embeddings later, run `bun run src/cli.ts backfill`. Details:
 [docs/configuration.md](docs/configuration.md).
+
+### Use your Antigravity login for summaries
+
+If you have the Google Antigravity CLI (`agy`) installed and signed in, RecallKeep can use it to write
+summaries and pick out decisions. Add this to `.env` and restart the API:
+
+```bash
+RECALLKEEP_AGY_MODEL="gemini-helium-low"   # run `agy models` to see the names you can use
+```
+
+- Embeddings still use the provider from the table above.
+- If `agy` fails or is out of quota, RecallKeep uses your provider's chat model instead.
+- Your conversation text goes to Google. With the provider set to `none`, this setting is ignored.
+- `agy` is an agent that can run commands. RecallKeep turns off its shell, file and web page access for these
+  calls, so text inside an old conversation can't make it act on your machine. It can still search the web.
+
+### If summaries stop working
+
+Providers retire models, and then summaries fail while everything else keeps working. To check:
+
+```bash
+curl -s http://127.0.0.1:7775/health     # look at unsummarizedSessions
+```
+
+The number should be 0. It counts pi sessions from the last 90 days that ended more than an hour ago and have
+no summary. If it stays above 0:
+
+1. Read the API's error output. It names the model that failed.
+2. Set `RECALLKEEP_LLM_MODEL` in `.env` to a model your provider still offers, and restart the API.
+3. Run `bun run backfill-summaries`. Add `--dry-run` first to see the list. The new facts and decisions keep
+   the date of the original session.
 
 ## Connect your agent
 

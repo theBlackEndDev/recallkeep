@@ -4,7 +4,7 @@
  *   bun run backfill-summaries [--dry-run]
  *
  * New facts get the session's own date, not today's. Recall and session-start injection rank by
- * date, so an October decision stamped today would outrank the one that replaced it.
+ * date, so an old decision stamped today would outrank the one that replaced it.
  */
 import { prisma } from "./client.js";
 import { extractDecisions } from "./decisions.js";
