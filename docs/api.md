@@ -32,14 +32,14 @@ Errors return JSON in the form `{"error": "..."}`. A missing required parameter 
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/health` | Liveness check. Returns `{status, backend, port}`. Does not need a token. |
+| GET | `/health` | Liveness check. Returns `{status, backend, port, unsummarizedSessions}`. The last field counts pi sessions from the past 90 days that ended, have been quiet for an hour, and have no summary. Above 0 usually means the summary model is failing. Does not need a token. |
 
 ### Conversation (raw messages)
 
 | Method | Path | Parameters and body | Purpose |
 |--------|------|---------------------|---------|
 | POST | `/conversation/log` | Body: `role` (required), `content` (required), `channel`, `cwd`, `metadata` | Append one message. The server creates or reuses a long-lived session per channel. Returns `{id, session_id}`. |
-| GET | `/conversation/recent` | `?limit=` (default 20, max 200), `?channel=`, `?project=` | Newest messages, optionally filtered by channel or project. |
+| GET | `/conversation/recent` | `?limit=` (default 20, max 200), `?channel=`, `?project=` | Newest messages, optionally filtered by channel or project. The project is the session's project slug, matched exactly. |
 | GET | `/conversation/search` | `?q=` (required), `?limit=` (max 200) | Full-text search over messages only. |
 | GET | `/conversation/recall` | `?q=` (required), `?project=`, `?channel=`, `?limit=` (max 100) | Hybrid full-text and vector search over messages, scoped by project or channel. This is the route the pi `memory_search` tool calls. |
 | GET | `/conversation/message/<id>` | Path: message id | Fetch one message in full. Use it to expand a truncated search result. |

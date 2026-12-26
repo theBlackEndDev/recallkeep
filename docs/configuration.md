@@ -21,7 +21,7 @@ Default models per provider:
 
 | Provider | Embedding model | Chat model |
 |----------|-----------------|------------|
-| `openai` | `text-embedding-3-small` | `gpt-4.1-nano` |
+| `openai` | `text-embedding-3-small` | `gpt-5.4-nano` |
 | `gemini` | `gemini-embedding-001` | `gemini-2.5-flash` |
 | `local` | `nomic-embed-text` | `llama3.2` |
 
@@ -77,7 +77,9 @@ Variables are grouped the same way as in `.env.example`.
 | `RECALLKEEP_CHUNK_CHARS` | Embedding chunk size, in characters | `6000` |
 | `RECALLKEEP_CHUNK_OVERLAP` | Overlap between embedding chunks, in characters | `400` |
 | `RECALLKEEP_AUTO_LEARN` | Set to `false` to stop learning extraction on `store` | on |
-| `RECALLKEEP_DECISIONS_CONVO_CAP` | Characters of conversation sent to the decisions extraction pass. Larger than the summary cap on purpose, because locked decisions often appear late in a long session. | `60000` |
+| `RECALLKEEP_CONVO_CAP` | Characters of conversation sent for session summaries and decisions. Tool traffic is left out first. Over the cap, the middle is dropped. | `300000` |
+| `RECALLKEEP_AGY_MODEL` | Run chat calls through the Antigravity CLI (`agy`) with this model first, for example `gemini-helium-low`. Falls back to the provider's chat model. Sends conversation text to Google. | unset |
+| `RECALLKEEP_AGY_PATH` | Path to the `agy` binary | `agy` |
 
 ### HTTP API
 

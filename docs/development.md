@@ -29,6 +29,8 @@ recallkeep/
 │   ├── search.ts                      Semantic vector search (pgvector)
 │   ├── embed.ts                       Embedding generation, chunking, and backfill
 │   ├── llm.ts                         Provider switch (openai, gemini, local, none)
+│   ├── agy.ts                         Runs one prompt through the Antigravity CLI
+│   ├── transcript.ts                  Conversation text for summaries and decisions
 │   ├── summarize.ts                   Summaries; derives project slugs
 │   ├── slug.ts                        deriveProjectSlug (no dependencies)
 │   ├── maintain.ts                    Tier promotion, expiration, conflicts, compaction
@@ -48,6 +50,7 @@ recallkeep/
 │   ├── mcp.ts                         MCP server over stdio
 │   ├── http-server.ts                 HTTP Memory API (Postgres plus sqlite sidecar)
 │   ├── cli.ts                         CLI
+│   ├── backfill-summaries.ts          Summarize pi sessions that ended without a summary
 │   ├── backfill-project-tags.ts       Tag historical facts with project:<slug>
 │   ├── test-e2e.ts                    End-to-end script (not run by bun test)
 │   ├── test-flow.ts                   Integration smoke script (not run by bun test)

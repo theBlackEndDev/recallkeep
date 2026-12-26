@@ -53,6 +53,8 @@ See [how-it-works.md](how-it-works.md#retrieval-strategy) for how `recall` ranks
 | `threads` | Show cross-session threading chains | `threads --limit 20` |
 | `detect-sensitive` | Scan all facts and mark sensitive ones. See [privacy.md](privacy.md#detect-sensitive-and-redact-rescan). | `detect-sensitive` |
 
+`backfill-summaries` is not a CLI subcommand. Run it with `bun run backfill-summaries` (or `bun run backfill-summaries --dry-run` to preview). It is for pi sessions that lost their summary because the model failed. Unlike `summarize-pending`, it also extracts decisions and gives new facts the date of the original session.
+
 `redact-rescan` is not a CLI subcommand. It is a separate script, run with `bun run redact-rescan` (or `bun run redact-rescan -- --dry-run` to preview). See [privacy.md](privacy.md#detect-sensitive-and-redact-rescan).
 
 ## Import, export, and backup

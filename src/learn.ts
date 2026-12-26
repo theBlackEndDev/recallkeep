@@ -1,7 +1,7 @@
 import { prisma } from "./client.js";
 import { store } from "./store.js";
 import { semanticSearch } from "./search.js";
-import { getClient, CHAT_MODEL } from "./llm.js";
+import { chatJson, getClient } from "./llm.js";
 import type { LearnInput, LearnResult, LearningType, MemoryCategory } from "./types.js";
 
 const openai = getClient(); // null when RECALLKEEP_LLM_PROVIDER=none → learning extraction is skipped
@@ -77,17 +77,11 @@ export async function learn(input: LearnInput): Promise<LearnResult> {
 
   // Call LLM (skipped when no provider — learning extraction needs an LLM)
   if (!openai) return { sessionId: input.sessionId, learnings: [], skipped: 0, totalExtracted: 0 };
-  const llmResponse = await openai.chat.completions.create({
-    model: CHAT_MODEL,
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: userPrompt },
-    ],
-    response_format: { type: "json_object" },
+  const parsed = await chatJson({
+    system: SYSTEM_PROMPT,
+    user: userPrompt,
     temperature: 0.3,
   });
-
-  const parsed = JSON.parse(llmResponse.choices[0].message.content ?? "{}");
 
   if (!parsed.learnings || !Array.isArray(parsed.learnings)) {
     return { sessionId: input.sessionId, learnings: [], skipped: 0, totalExtracted: 0 };

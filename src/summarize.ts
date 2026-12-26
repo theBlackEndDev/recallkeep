@@ -1,6 +1,7 @@
 import { prisma } from "./client.js";
 import { embedSummaryAsync } from "./embed.js";
-import { getClient, CHAT_MODEL } from "./llm.js";
+import { chatJson, getClient } from "./llm.js";
+import { buildTranscript } from "./transcript.js";
 import type { Summary, SummaryScope } from "./types.js";
 
 // null when RECALLKEEP_LLM_PROVIDER=none → summary functions fall back to extractive (no LLM) summaries.
@@ -86,16 +87,7 @@ async function summarizeSession(sessionId: string) {
     };
   }
 
-  // Build conversation text for LLM (truncate to ~12000 chars)
-  let convoText = "";
-  for (const msg of messages) {
-    const line = `[${msg.role}]: ${msg.content}\n`;
-    if (convoText.length + line.length > 12000) {
-      convoText += "\n[...truncated...]\n";
-      break;
-    }
-    convoText += line;
-  }
+  const convoText = buildTranscript(messages);
 
   // No LLM (RECALLKEEP_LLM_PROVIDER=none) → extractive fallback: keep the (truncated) transcript as the
   // summary, no fact extraction. The raw turns remain fully searchable via FTS.
@@ -109,29 +101,22 @@ async function summarizeSession(sessionId: string) {
     };
   }
 
-  const llmResponse = await openai.chat.completions.create({
-    model: CHAT_MODEL,
-    messages: [
-      {
-        role: "system",
-        content: `You summarize conversations for a memory system. Given a conversation, produce:
+  const parsed = await chatJson({
+    system: `You summarize conversations for a memory system. Given a conversation, produce:
 1. A concise summary (2-4 paragraphs, under 500 words)
 2. Key topics as a JSON array of strings
 3. Extracted facts as a JSON array of objects with {category, content} where category is one of: PREFERENCE, DECISION, PLAN, TODO, FACT, LESSON, CONTEXT, PROJECT_STATE
 
 Respond in this exact JSON format:
 {"summary": "...", "topics": ["..."], "facts": [{"category": "...", "content": "..."}]}`,
-      },
-      {
-        role: "user",
-        content: `Summarize this conversation:\n\n${convoText}`,
-      },
-    ],
-    response_format: { type: "json_object" },
+    user: `Summarize this conversation:\n\n${convoText}`,
     temperature: 0.3,
   });
 
-  const parsed = JSON.parse(llmResponse.choices[0].message.content ?? "{}");
+  // Throw rather than save a placeholder: a stored summary marks the session as done.
+  if (typeof parsed.summary !== "string" || !parsed.summary.trim()) {
+    throw new Error("model reply had no summary");
+  }
 
   // Store extracted facts
   const VALID_CATEGORIES = new Set([
@@ -177,7 +162,7 @@ Respond in this exact JSON format:
   }
 
   return {
-    content: parsed.summary ?? "Failed to generate summary.",
+    content: parsed.summary,
     periodStart: session.startedAt,
     periodEnd: session.endedAt ?? new Date(),
     keyTopics: (parsed.topics as string[]) ?? [],
@@ -221,25 +206,16 @@ async function summarizeDaily(date: Date) {
     return { content: inputText.slice(0, 2000), periodStart: dayStart, periodEnd: dayEnd, keyTopics: [] as string[], factIds: todayFacts.map((f) => f.id) };
   }
 
-  const llmResponse = await openai.chat.completions.create({
-    model: CHAT_MODEL,
-    messages: [
-      {
-        role: "system",
-        content: `You create daily summaries for a memory system. Given the day's session summaries and facts, produce:
+  const parsed = await chatJson({
+    system: `You create daily summaries for a memory system. Given the day's session summaries and facts, produce:
 1. A daily summary (1-2 paragraphs, under 300 words) focusing on what was accomplished, key decisions, and open items
 2. Key topics as a JSON array
 
 Respond in this exact JSON format:
 {"summary": "...", "topics": ["..."]}`,
-      },
-      { role: "user", content: inputText },
-    ],
-    response_format: { type: "json_object" },
+    user: inputText,
     temperature: 0.3,
   });
-
-  const parsed = JSON.parse(llmResponse.choices[0].message.content ?? "{}");
 
   return {
     content: parsed.summary ?? "No activity for this day.",
@@ -272,25 +248,16 @@ async function summarizeWeekly(weekStart: Date) {
     return { content: inputText.slice(0, 2000), periodStart: start, periodEnd: end, keyTopics: [] as string[], factIds: [] as string[] };
   }
 
-  const llmResponse = await openai.chat.completions.create({
-    model: CHAT_MODEL,
-    messages: [
-      {
-        role: "system",
-        content: `You create weekly summaries for a memory system. Given the week's daily summaries, produce:
+  const parsed = await chatJson({
+    system: `You create weekly summaries for a memory system. Given the week's daily summaries, produce:
 1. A weekly summary (1-2 paragraphs) covering key accomplishments, themes, and outstanding items
 2. Key topics as a JSON array
 
 Respond in this exact JSON format:
 {"summary": "...", "topics": ["..."]}`,
-      },
-      { role: "user", content: inputText || "No daily summaries available for this week." },
-    ],
-    response_format: { type: "json_object" },
+    user: inputText || "No daily summaries available for this week.",
     temperature: 0.3,
   });
-
-  const parsed = JSON.parse(llmResponse.choices[0].message.content ?? "{}");
 
   return {
     content: parsed.summary ?? "No activity for this week.",
@@ -335,25 +302,16 @@ async function summarizeProject(
     return { content: inputText.slice(0, 2000), periodStart: start, periodEnd: end, keyTopics: [] as string[], factIds: projectFacts.map((f) => f.id) };
   }
 
-  const llmResponse = await openai.chat.completions.create({
-    model: CHAT_MODEL,
-    messages: [
-      {
-        role: "system",
-        content: `You create project-level summaries for a memory system. Given project facts and decisions, produce:
+  const parsed = await chatJson({
+    system: `You create project-level summaries for a memory system. Given project facts and decisions, produce:
 1. A project summary covering current state, key decisions, recent progress, and open items
 2. Key topics as a JSON array
 
 Respond in this exact JSON format:
 {"summary": "...", "topics": ["..."]}`,
-      },
-      { role: "user", content: inputText },
-    ],
-    response_format: { type: "json_object" },
+    user: inputText,
     temperature: 0.3,
   });
-
-  const parsed = JSON.parse(llmResponse.choices[0].message.content ?? "{}");
 
   return {
     content: parsed.summary ?? `No data found for project: ${projectName}`,

@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { prisma } from "./client.js";
 import { store, storeMessage, openSession, forget } from "./store.js";
 import { recall, textSearch, listFacts, recallMessages } from "./recall.js";
+import { countUnsummarized } from "./backfill-summaries.js";
 import { deriveProjectSlug } from "./summarize.js";
 import { importPiSession, isSessionFileAllowed, SESSIONS_ROOT } from "./pi-capture.js";
 import type { MemoryCategory } from "./types.js";
@@ -216,7 +217,7 @@ async function route(req: Request): Promise<Response> {
   try {
     // ── Health ──
     if (pathname === "/health") {
-      return json({ status: "ok", backend: "recallkeep", port: PORT });
+      return json({ status: "ok", backend: "recallkeep", port: PORT, unsummarizedSessions: await countUnsummarized() });
     }
 
     // ── Conversation ──
@@ -246,10 +247,8 @@ async function route(req: Request): Promise<Response> {
       const sessionFilter: Record<string, unknown> = {};
       if (channel) sessionFilter.channel = channel;
       if (project) {
-        sessionFilter.metadata = {
-          path: ["cwd"],
-          string_contains: `/projects/${project}`,
-        };
+        // Same key /conversation/recall filters on (recall.ts).
+        sessionFilter.metadata = { path: ["project"], equals: project };
       }
       const messages = await prisma.message.findMany({
         where: Object.keys(sessionFilter).length ? { session: sessionFilter } : {},

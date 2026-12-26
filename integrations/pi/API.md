@@ -193,7 +193,7 @@ Query params:
 | `project` | string | No | See project resolution; also accepted via `X-Project` / `X-Cwd` headers |
 
 ### Server-side defaults / overrides
-- Project filtering matches sessions whose metadata `cwd` **contains** `/projects/<slug>` (http-server.ts) — this differs from the tag-based filtering of `/memory/list`.
+- Project filtering matches sessions whose metadata `project` equals the slug, the same key `/conversation/recall` uses.
 - With no `channel` and no resolvable project, returns messages from **all** sessions (un-filtered).
 - Messages ordered by `createdAt` descending; `limit` applied server-side.
 
